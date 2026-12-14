@@ -1,10 +1,10 @@
-# Medicine Reminder System - সম্পূর্ণ বাংলায় ব্যাখ্যা
+# Medicine Reminder System
 
-এই প্রকল্পটি একটি menu-driven Java console application। এটি ওষুধের রেকর্ড সংরক্ষণ, রিমাইন্ডার দেখানো, স্টক নিয়ন্ত্রণ, expiry check এবং intake history সংরক্ষণ করে।
+This project is a menu-driven Java console application. It manages medicine records, checks 24-hour reminder schedules, tracks stock quantities, monitors expiry dates, and logs intake history to persistent text files.
 
 ---
 
-## 1. Project structure
+## 1. Project Structure
 
 ```text
 MedicineReminderSystem/
@@ -21,18 +21,18 @@ MedicineReminderSystem/
 `-- README.md
 ```
 
-Application চালু হলে `data/` directory না থাকলে নিজে তৈরি হয়। ওষুধগুলো `medicines.txt` ফাইলেও এবং medication নেওয়ার ইতিহাস `intake_history.txt` ফাইলেও সংরক্ষিত হয়।
+When the application starts, the `data/` directory is automatically created if it does not exist. Medicine records are stored in `medicines.txt`, and medication intake logs are saved in `intake_history.txt`.
 
 ---
 
-## 2. Compile এবং run
+## 2. Compile and Run
 
 ```bash
 javac src/*.java
 java -cp src Main
 ```
 
-MSYS2/UCRT64 Git Bash-এ JDK-র `bin` ফোল্ডারটি PATH-এ না থাকলে:
+If the JDK `bin` folder is not in your `PATH` in MSYS2/UCRT64 Git Bash:
 
 ```bash
 export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot"
@@ -50,16 +50,16 @@ java -cp src Main
 public interface ReminderActions
 ```
 
-`ReminderActions` একটি interface। Interface-এর মধ্যে abstract method-এর signature থাকে। `Medicine` class এই interface implement করে।
+`ReminderActions` is an interface containing abstract method signatures. The `Medicine` class implements this interface.
 
-### Method-gুলো
+### Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `matchesReminderTime(String time)` | দেওয়া সময়টির সঙ্গে ওষুধের scheduled reminder time মিললে `true` দেয়। |
-| `getReminderAlert()` | ওষুধের reminder, stock এবং expiry সম্পর্কিত alert text তৈরি করে। |
-| `isLowStock()` | Stock LOW_STOCK_THRESHOLD-এর মধ্যে/এর কম হলে `true` দেয়। |
-| `getExpiryStatus()` | Expiry date এবং medicine expired/expiring soon status-এর text দেয়। |
+| `matchesReminderTime(String time)` | Returns `true` if the given time matches the medicine's scheduled reminder time. |
+| `getReminderAlert()` | Builds the alert text containing reminder, stock, and expiry information. |
+| `isLowStock()` | Returns `true` if stock is less than or equal to `LOW_STOCK_THRESHOLD`. |
+| `getExpiryStatus()` | Returns the expiry date along with its expired/expiring status label. |
 
 ---
 
@@ -69,108 +69,113 @@ public interface ReminderActions
 public abstract class Medicine implements ReminderActions
 ```
 
-`Medicine` abstract parent class। এটি Tablet ও Syrup-এর common fields এবং behavior রাখে। Abstract class হওয়ার কারণে সরাসরি `new Medicine(...)` করা যায় না।
+`Medicine` is an abstract parent class that holds shared fields and behavior for `TabletMedicine` and `SyrupMedicine`. Because it is abstract, `new Medicine(...)` cannot be instantiated directly.
 
-### import-gুলো
+### Imports
 
-| Import | কাজ |
+| Import | Purpose |
 |---|---|
-| `LocalDate` | YYYY-MM-DD format-এর expiry date রাখে। |
-| `LocalTime` | HH:mm format-এর reminder time রাখে। |
-| `DateTimeFormatter` | 24-hour time format নির্ধারণ ও formatting করে। |
-| `DateTimeParseException` | Date/time parsing error ধরতে ব্যবহৃত। |
-| `ChronoUnit` | আজকের তারিখ ও expiry date-এর মধ্যকার দিন গণনা করে। |
+| `LocalDate` | Stores expiry dates in `YYYY-MM-DD` format. |
+| `LocalTime` | Parses and normalizes reminder times in `HH:mm` format. |
+| `DateTimeFormatter` | Defines and formats 24-hour time values. |
+| `DateTimeParseException` | Catches invalid date/time parsing errors. |
+| `ChronoUnit` | Calculates the number of days between today and the expiry date. |
 
-### public static final constants
+### `public static final` Constants
 
-| Variable | মান | ব্যাখ্যা |
+| Variable | Value | Description |
 |---|---:|---|
-| `LOW_STOCK_THRESHOLD` | `5` | Stock 5 বা তার কম হলে low stock। |
-| `EXPIRING_SOON_DAYS` | `7` | 0 থেকে 7 দিনের মধ্যে expiry হলে expiring soon। |
-| `TIME_FORMATTER` | `"HH:mm"` | Reminder time এর 24-hour format। |
+| `LOW_STOCK_THRESHOLD` | `5` | Stock at or below 5 is flagged as low stock. |
+| `EXPIRING_SOON_DAYS` | `7` | Expiry within 0 to 7 days is flagged as expiring soon. |
+| `ONE_DAY_EXPIRY_ALERT_DAYS` | `1` | Triggers a dedicated alert exactly 1 day before expiry. |
+| `OUT_OF_STOCK_MESSAGE` | `"Out of stock! Please contact your doctor as per your prescription."` | Doctor/prescription message shown when stock reaches `0`. |
+| `TIME_FORMATTER` | `"HH:mm"` | 24-hour format pattern for reminder times. |
 
-`static` মানে class-নির্ভর common constant। `final` মানে পরিবর্তন করা যাবে না।
+`static` means a shared class-level constant, and `final` means the value cannot be reassigned.
 
-### private instance variables
+### `private` Instance Variables
 
-| Variable | Type | ব্যাখ্যা |
+| Variable | Type | Description |
 |---|---|---|
-| `medicineId` | `String` | Medicine-এর unique ID। যেমন MED104। |
-| `name` | `String` | Medicine-এর নাম। |
-| `reminderTime` | `String` | 24-hour time। যেমন 22:00। |
-| `expiryDate` | `LocalDate` | Medicine-এর expiry date। |
-| `stockQuantity` | `int` | বাকি stock-এর সংখ্যা। |
+| `medicineId` | `String` | Unique identifier for the medicine (e.g., `MED104`). |
+| `name` | `String` | Name of the medicine. |
+| `reminderTime` | `String` | 24-hour reminder time (e.g., `22:00`). |
+| `expiryDate` | `LocalDate` | Expiration date of the medicine. |
+| `stockQuantity` | `int` | Remaining stock count. |
 
 ---
 
-### Constructor-১
+### Constructor 1
 
 ```java
 public Medicine(String medicineId, String name, String reminderTime,
                 LocalDate expiryDate, int stockQuantity)
 ```
 
-সব main properties দিয়ে object তৈরি করে। প্রতিটি setter call করে validation কার্যকর করে।
+Creates an object with all primary fields and enforces validation through each setter.
 
-### Constructor-২
+### Constructor 2
 
 ```java
 public Medicine(String medicineId, String name, String reminderTime,
                 LocalDate expiryDate)
 ```
 
-Stock-সংখ্যা না দিলে 0 ধরে object তৈরি করে। `this(...)` দিয়ে প্রথম constructor call করে।
+Defaults `stockQuantity` to `0` by chaining to the first constructor using `this(...)`.
 
 ---
 
-### Getter ও Setter methods
+### Getter and Setter Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `getMedicineId()` | medicineId ফেরত দেয়। |
-| `setMedicineId(String medicineId)` | ID validate করে; null/empty, space, newline ও `|` নিষিদ্ধ; ID uppercase করে। |
-| `getName()` | Medicine name ফেরত দেয়। |
-| `setName(String name)` | Name validate করে; null/empty, newline ও `|` নিষিদ্ধ। |
-| `getReminderTime()` | Reminder time ফেরত দেয়। |
-| `setReminderTime(String reminderTime)` | `HH:mm` format validate করে এবং normalized time সংরক্ষণ করে। |
-| `getExpiryDate()` | Expiry date ফেরত দেয়। |
-| `setExpiryDate(LocalDate expiryDate)` | Expiry date null নয় কি না validate করে। |
-| `getStockQuantity()` | বর্তমান stock ফেরত দেয়। |
-| `setStockQuantity(int stockQuantity)` | Stock negative নয় কি না validate করে। |
+| `getMedicineId()` | Returns `medicineId`. |
+| `setMedicineId(String medicineId)` | Validates ID (rejects `null`/empty, whitespace, newlines, and `|`) and converts it to uppercase. |
+| `getName()` | Returns the medicine name. |
+| `setName(String name)` | Validates name (rejects `null`/empty, newlines, and `|`). |
+| `getReminderTime()` | Returns the reminder time. |
+| `setReminderTime(String reminderTime)` | Validates `HH:mm` format and stores the normalized time. |
+| `getExpiryDate()` | Returns the expiry date. |
+| `setExpiryDate(LocalDate expiryDate)` | Validates that expiry date is not `null`. |
+| `getStockQuantity()` | Returns the current stock quantity. |
+| `setStockQuantity(int stockQuantity)` | Validates that stock is not negative. |
 
 ---
 
-### Stock এবং expiration methods
+### Stock and Expiration Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `updateStock(int newStock)` | Stock exact value-তে set করে। |
-| `updateStock(int delta, boolean isAddition)` | Overloaded method। `true` হলে stock যোগ; `false` হলে stock বাদ; negative বা overflow validate করে। |
-| `markAsTaken()` | Medicine expired বা stock zero হলে false। অন্যথায় stock 1 কমিয়ে true। |
-| `undoMarkAsTaken()` | Intake action save না হলে stock পুনরায় 1 বাড়ায়। |
-| `getDaysUntilExpiry()` | আজকের তারিখ থেকে expiry পর্যন্ত day সংখ্যা দেয়। |
-| `isExpired()` | Expiry date আজকের আগে থাকলে true। |
-| `isExpiringSoon()` | Expired নয় এবং 7 দিনের মধ্যে expire হবে কি না check করে। |
+| `updateStock(int newStock)` | Sets stock to an exact quantity. |
+| `updateStock(int delta, boolean isAddition)` | Overloaded method: adds stock when `true`, subtracts when `false`; validates non-negative delta, underflow, and integer overflow. |
+| `markAsTaken()` | Returns `false` if expired or out of stock; otherwise decrements stock by 1 and returns `true`. |
+| `undoMarkAsTaken()` | Restores stock by 1 if persisting an intake action fails. |
+| `getDaysUntilExpiry()` | Returns the number of days from today until `expiryDate`. |
+| `isExpired()` | Returns `true` if `expiryDate` is before today. |
+| `isExpiringToday()` | Returns `true` if `expiryDate` is today (`days == 0`). |
+| `isExpiringInOneDay()` | Returns `true` if `expiryDate` is tomorrow (`days == 1`). |
+| `isExpiringSoon()` | Returns `true` if not expired and expiring within 7 days. |
+| `isOutOfStock()` | Returns `true` if stock is `0`. |
 
-### Interface implementation methods
+### Interface Implementation Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `matchesReminderTime(String time)` | reminderTime ও দেওয়া time তুলনা করে। |
-| `isLowStock()` | Stock `LOW_STOCK_THRESHOLD` বা তার কম হলে true। |
-| `getExpiryStatus()` | Expired হলে `[EXPIRED]`; expiring soon হলে `[EXPIRING SOON]`; নয়তো normal date। |
-| `getReminderAlert()` | `StringBuilder` দিয়ে reminder, ID, type, dose, stock এবং expiry/stock warning text বানায়। |
+| `matchesReminderTime(String time)` | Compares `reminderTime` against the given time (`null`-safe). |
+| `isLowStock()` | Returns `true` if stock is less than or equal to `LOW_STOCK_THRESHOLD`. |
+| `getExpiryStatus()` | Appends `[EXPIRED]`, `[EXPIRES TODAY]`, `[EXPIRES IN 1 DAY]`, or `[EXPIRING SOON]`; otherwise returns the date string. |
+| `getReminderAlert()` | Uses `StringBuilder` to build the reminder summary with ID, type, dose, stock, expiry tags (`[EXPIRED - DO NOT TAKE]`, `[ALERT: EXPIRES TODAY!]`, `[ALERT: EXPIRES IN 1 DAY!]`, `[EXPIRING SOON]`), and stock alerts (`OUT_OF_STOCK_MESSAGE` or `[LOW STOCK WARNING]`). |
 
-### Display ও abstract methods
+### Display and Abstract Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `toTableRow()` | Medicine-র column-aligned table row তৈরি করে। |
-| `getMedicineType()` | Abstract: child class `"Tablet"` বা `"Syrup"` দেয়। |
-| `getSpecificInfo()` | Abstract: child class strength/dose দেয়। |
-| `toFileString()` | Abstract: child class pipe-separated data string দেয়। |
+| `toTableRow()` | Formats a column-aligned table row (`Expiry Date` column width `%-29s` to fit `[EXPIRES IN 1 DAY]`). |
+| `getMedicineType()` | Abstract: subclasses return `"Tablet"` or `"Syrup"`. |
+| `getSpecificInfo()` | Abstract: subclasses return strength or dose with units. |
+| `toFileString()` | Abstract: subclasses return a pipe-delimited storage string. |
 
-`@Override` নির্দেশ করে যে child class বা interface-এর method এখানে override করা হয়েছে।
+`@Override` indicates that a method from the parent class or interface is overridden here.
 
 ---
 
@@ -180,30 +185,30 @@ Stock-সংখ্যা না দিলে 0 ধরে object তৈরি ক
 public class TabletMedicine extends Medicine
 ```
 
-`Medicine` abstract class-এর Tablet-specific implementation।
+Tablet-specific implementation of the abstract `Medicine` class.
 
-### private variable
+### Private Variable
 
-| Variable | Type | কাজ |
+| Variable | Type | Purpose |
 |---|---|---|
-| `strengthMg` | `double` | Tablet-এর milligram strength। |
+| `strengthMg` | `double` | Tablet strength in milligrams. |
 
 ### Constructors
 
-১. সাতটি argument গ্রহণ করে Medicine-র full constructor call করে।
-২. Stock argument ছাড়া constructor। এখানে parent overload call হয় এবং stock 0 হয়।
+1. Accepts 6 arguments (including `stockQuantity` and `strengthMg`) and calls the full `Medicine` constructor.
+2. Accepts 5 arguments without `stockQuantity`, chaining to the overloaded `Medicine` constructor with stock defaulting to `0`.
 
-দুইটি constructor মানে constructor overloading।
+Providing both constructors demonstrates constructor overloading.
 
 ### Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `setStrengthMg(double strengthMg)` | Strength finite এবং 0-এর বেশি কি না validate করে। |
-| `getMedicineType()` | `"Tablet"` string দেয়। |
-| `getSpecificInfo()` | যেমন `"250 mg"` string বানায়। |
-| `getReminderAlert()` | Parent alert-এর শেষে tablet instruction যোগ করে। |
-| `toFileString()` | Data format: `TABLET|ID|Name|Time|Expiry|Stock|Strength`। |
+| `setStrengthMg(double strengthMg)` | Validates that strength is finite and greater than `0`. |
+| `getMedicineType()` | Returns `"Tablet"`. |
+| `getSpecificInfo()` | Formats strength, e.g., `"250.0 mg"`. |
+| `getReminderAlert()` | Appends tablet intake instructions (or safe disposal guidance if expired) to the parent alert. |
+| `toFileString()` | Returns `TABLET|ID|Name|Time|Expiry|Stock|Strength`. |
 
 ---
 
@@ -213,92 +218,89 @@ public class TabletMedicine extends Medicine
 public class SyrupMedicine extends Medicine
 ```
 
-`Medicine` class-এর Syrup-specific implementation।
+Syrup-specific implementation of the `Medicine` class.
 
-### private variable
+### Private Variable
 
-| Variable | Type | কাজ |
+| Variable | Type | Purpose |
 |---|---|---|
-| `doseMl` | `double` | প্রতিবার নেওয়ার syrup dose মিলিলিটারে। |
+| `doseMl` | `double` | Syrup dose per intake in milliliters. |
 
 ### Constructors
 
-১. সব properties এবং stock সহ object তৈরি করে।
-২. Stock argument ছাড়া object তৈরি করে এবং parent constructor দিয়ে stock 0 সেট হয়।
+1. Accepts 6 arguments (including `stockQuantity` and `doseMl`) and calls the full `Medicine` constructor.
+2. Accepts 5 arguments without `stockQuantity`, chaining to the parent constructor with stock defaulting to `0`.
 
 ### Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `setDoseMl(double doseMl)` | Dose finite এবং 0-এর বেশি কি না validate করে। |
-| `getMedicineType()` | `"Syrup"` string দেয়। |
-| `getSpecificInfo()` | যেমন `"10 ml"` string বানায়। |
-| `getReminderAlert()` | Parent alert-এর শেষে syrup instruction যোগ করে। |
-| `toFileString()` | Data format: `SYRUP|ID|Name|Time|Expiry|Stock|Dose`। |
+| `setDoseMl(double doseMl)` | Validates that dose is finite and greater than `0`. |
+| `getMedicineType()` | Returns `"Syrup"`. |
+| `getSpecificInfo()` | Formats dose, e.g., `"10.0 ml"`. |
+| `getReminderAlert()` | Appends syrup intake instructions (or safe disposal guidance if expired) to the parent alert. |
+| `toFileString()` | Returns `SYRUP|ID|Name|Time|Expiry|Stock|Dose`. |
 
 ---
 
 ## 7. src/FileManager.java
 
-এই class file/directory I/O, UTF-8 storage এবং medicine/intake history load/save করে।
+Handles file/directory I/O, UTF-8 persistence, and loading/saving medicine records and intake history.
 
-### Import-gুলো
+### Imports
 
-| Import | কাজ |
+| Import | Purpose |
 |---|---|
-| `BufferedReader/BufferedWriter` | Efficient text reading/writing। |
-| `File` | file/directory check বা create করে। |
-| `FileInputStream/FileOutputStream` | Disk থেকে read বা disk-এ write করে। |
-| `InputStreamReader/OutputStreamWriter` | Byte stream-কে text character stream-এ রূপান্তর করে। |
-| `StandardCharsets.UTF_8` | UTF-8 encoding নিশ্চিত করে। |
-| `LocalDate/LocalDateTime` | Date এবং timestamp ধরতে। |
-| `ArrayList/Collection/List/Map/LinkedHashMap` | Medicine এবং history collections ব্যবহার করতে। |
+| `BufferedReader` / `BufferedWriter` | Efficient buffered text reading and writing. |
+| `File` | Checks and creates files and directories. |
+| `FileInputStream` / `FileOutputStream` | Reads bytes from and writes bytes to disk. |
+| `InputStreamReader` / `OutputStreamWriter` | Bridges byte streams to character streams. |
+| `StandardCharsets.UTF_8` | Enforces consistent UTF-8 encoding. |
+| `LocalDate` / `LocalDateTime` | Parses expiry dates and formats history timestamps. |
+| `ArrayList` / `Collection` / `List` / `Map` / `LinkedHashMap` | Stores and transfers medicine and history collections. |
 
 ### Constants
 
-| Variable | মান | কাজ |
+| Variable | Value | Purpose |
 |---|---|---|
-| `DATA_DIR` | `"data"` | Storage directory name। |
-| `MEDICINES_FILE` | `"data/medicines.txt"` | Medicine records file। |
-| `HISTORY_FILE` | `"data/intake_history.txt"` | Intake history file। |
-| `LOG_FORMATTER` | `"yyyy-MM-dd HH:mm:ss"` | Intake history timestamp format। |
+| `DATA_DIR` | `"data"` | Storage directory name. |
+| `MEDICINES_FILE` | `"data/medicines.txt"` | Medicine records file path. |
+| `HISTORY_FILE` | `"data/intake_history.txt"` | Intake history file path. |
+| `LOG_FORMATTER` | `"yyyy-MM-dd HH:mm:ss"` | Timestamp format for intake logs. |
 
-সবগুলো `private static final`।
+All constants are declared `private static final`.
 
 ### `initializeStorage()`
 
-কার্যক্রম:
-
-1. `data` directory আছে কি না চেক করে।
-2. Directory না থাকলে `mkdirs()` দিয়ে তৈরি করে।
-3. `medicines.txt` না থাকলে তৈরি করে।
-4. `intake_history.txt` না থাকলে তৈরি করে।
-5. Exception হলে `[Storage Error]` message দেখায়।
+1. Checks whether the `data` directory exists (and verifies it is a directory).
+2. Creates the directory with `mkdirs()` if absent.
+3. Creates `medicines.txt` if absent.
+4. Creates `intake_history.txt` if absent.
+5. Prints a `[Storage Error]` message if initialization fails.
 
 ### `sanitizeDelimiter(String text)`
 
-- null হলে empty string ফেরত দেয়।
-- Leading/trailing whitespace remove করে।
-- Pipe `|` character-কে `/` বদলায়।
-- `\r` ও `\n`-কে space দেয়।
-- ফলে text file-এর pipe-separated format নষ্ট হয় না।
+- Returns an empty string if `text` is `null`.
+- Trims leading and trailing whitespace.
+- Replaces pipe `|` characters with `/`.
+- Replaces `\r` and `\n` characters with spaces.
+- Prevents pipe-delimited storage records from being corrupted.
 
 ### `saveMedicines(Collection<Medicine> medicines)`
 
-- সব medicine-এর `toFileString()` নিয়ে medicine file overwrite করে।
-- সফল হলে `true`, IOException হলে `false` দেয়।
-- `finally` block writer close করার চেষ্টা করে।
-- `writer.close()`-এ error হলেও `saved = false` করা হয়।
+- Streams each medicine's `toFileString()` output to `medicines.txt`, overwriting the file.
+- Returns `true` on success or `false` on `IOException`.
+- Closes the writer inside a `finally` block (setting `saved = false` if closing fails).
 
 ### `loadMedicines()`
 
-- `LinkedHashMap` তৈরি করে।
-- Medicine file line-by-line পড়ে।
-- `split("\\|", -1)` দিয়ে 7টি field আলাদা করে।
-- `TABLET` হলে `TabletMedicine` object, `SYRUP` হলে `SyrupMedicine` object তৈরি করে।
-- Duplicate medicine ID থাকলে record skip করে।
-- Corrupt বা invalid line হলে warning দেয় এবং পরের line পড়ে।
-- সবগুলো map হিসেবে ফেরত দেয়।
+- Initializes a `LinkedHashMap<String, Medicine>` to preserve insertion order with $O(1)$ ID lookup.
+- Reads the medicines file line by line.
+- Splits each line with `split("\\|", -1)` into 7 fields.
+- Instantiates `TabletMedicine` for `TABLET` or `SyrupMedicine` for `SYRUP`.
+- Rejects duplicate medicine IDs.
+- Logs a warning for malformed/corrupted lines and continues loading valid records.
+- Returns the populated map.
 
 Medicine file format:
 
@@ -315,151 +317,158 @@ SYRUP|MED201|Cough Syrup|09:30|2027-01-15|8|10.0
 
 ### `appendIntakeHistory(Medicine med)`
 
-- বর্তমান date/time LOG_FORMATTER দিয়ে format করে।
-- Medicine details ও remaining stockসহ একটি history entry বানায়।
-- `FileOutputStream(..., true)`-এর `true` append mode বোঝায়।
-- সফল হলে true, write error হলে false।
-- try-with-resources writer নিজে বন্ধ করে।
+- Formats the current timestamp using `LOG_FORMATTER`.
+- Builds an entry containing medicine details and remaining stock.
+- Opens `intake_history.txt` in append mode (`new FileOutputStream(HISTORY_FILE, true)`).
+- Returns `true` on success or `false` on `IOException`.
+- Uses `try-with-resources` to close the writer automatically.
 
 ### `loadIntakeHistory()`
 
-- `intake_history.txt` line-by-line read করে।
-- Blank line skip করে।
-- সব history `ArrayList<String>` হিসেবে ফেরত দেয়।
+- Reads `intake_history.txt` line by line.
+- Skips blank lines.
+- Returns all history lines as an `ArrayList<String>`.
 
 ---
 
 ## 8. src/Main.java
 
-`Main` class application-এর entry point এবং menu/controller logic।
+`Main` is the application entry point containing the interactive console menu and controller logic.
 
-### static variables
+### Static Variables
 
-| Variable | Type | কাজ |
+| Variable | Type | Purpose |
 |---|---|---|
-| `scanner` | `Scanner` | Keyboard থেকে console input নেয়। |
-| `fileManager` | `FileManager` | File storage operations চালায়। |
-| `medicineMap` | `Map<String, Medicine>` | Medicine ID-কে medicine object-এর সঙ্গে map করে। |
+| `scanner` | `Scanner` | Reads user input from standard input. |
+| `fileManager` | `FileManager` | Performs file storage operations. |
+| `medicineMap` | `Map<String, Medicine>` | Maps uppercase medicine IDs to `Medicine` objects. |
 
-`LinkedHashMap` ব্যবহার করা হয়েছে ফলে insertion order ধরে রাখা যায়।
+`LinkedHashMap` preserves insertion order while supporting $O(1)$ lookups by ID.
 
-### nested exception class
+### Nested (User-Defined) Exception Classes
 
 ```java
 private static final class EndOfInputException extends RuntimeException
+private static final class BackStepException extends RuntimeException
+private static final class CancelOperationException extends RuntimeException
 ```
 
-Scanner-এর input stream হঠাৎ বন্ধ হলে custom exception হিসেবে application safeভাবে শেষ করতে সাহায্য করে।
+- `EndOfInputException`: Gracefully saves all data and exits if the input stream reaches EOF.
+- `BackStepException`: Triggered when the user types `back` or `<`, returning to the previous step (or to the Main Menu from step 1).
+- `CancelOperationException`: Triggered when the user types `cancel`, aborting the current operation and returning to the Main Menu.
 
 ---
 
 ### `main(String[] args)`
 
-Program execution এখান থেকে শুরু হয়।
+Execution begins here:
 
-1. Header দেখায়।
-2. Storage initialize করে।
-3. পুরোনো medicine records load করে।
-4. Infinite menu loop চালায়।
-5. 0 দিলে data save করে exit।
-6. EOF/input stream বন্ধ হলে সব data save করে।
-7. `finally` Scanner close করে।
+1. Displays the application header.
+2. Initializes storage.
+3. Loads saved medicine records.
+4. Runs the menu loop, calling `displayAutomaticReminders()` before `printMenu()` on every cycle.
+5. Reads the menu choice with `readMenuInt(...)`; option `0` saves and exits.
+6. Catches `EndOfInputException` to save records safely on EOF.
+7. Closes `scanner` in the `finally` block.
 
-`switch` statement-এ 1 থেকে 9 এবং 0-এর menu action গুলো নির্ধারিত।
+A `switch` statement dispatches options `1`–`9` and `0`.
 
 ---
 
-### Menu এবং display methods
+### Menu and Display Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `printHeader()` | Application title ও disclaimer দেখায়। |
-| `printMenu()` | 0-9 পর্যন্ত menu দেখায়। |
-| `displayAllMedicines()` | সব medicine table row হিসেবে দেখায়। |
-| `printTableHeader()` | Medicine table-এর column heading ও border দেখায়। |
-| `printMedicineWarnings(Medicine med)` | নতুন বা update করা medicine-এর low-stock/expiry warning দেখায়। |
+| `printHeader()` | Displays the clean application title and disclaimer (without `===` borders). |
+| `displayAutomaticReminders()` | Automatically displays `[Soft Reminder - Expired]` (with days past expiry), `[Expiring Today Alert]`, `[1-Day Expiry Alert]`, and `[Out of Stock]` doctor/prescription messages on startup and after every menu cycle. |
+| `printMenu()` | Displays menu options `0`–`9`. |
+| `displayAllMedicines()` | Displays all saved medicines in a formatted table. |
+| `printTableHeader()` | Prints the table header and divider (`Expiry Date` width `%-29s`, 108-hyphen border). |
+| `printMedicineWarnings(Medicine med)` | Prints out-of-stock doctor/prescription alerts, low-stock warnings, expired soft reminders, expiring-today alerts, and 1-day expiry alerts after add/update actions. |
 
 ---
 
-### CRUD methods
+### CRUD Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `addMedicine()` | নতুন medicine-এর সব তথ্য input নিয়ে tablet/syrup object তৈরি ও persist করে। |
-| `searchMedicine()` | ID বা name keyword দিয়ে partial case-insensitive search করে। |
-| `updateMedicine()` | Time, expiry বা stock update করে; save fail হলে old values restore করে। |
-| `deleteMedicine()` | Medicine ID দিয়ে record খুঁজে Y/N confirmation নিয়ে delete করে। |
+| `addMedicine()` | 7-step + Review & Confirm flow to create and persist a medicine. Supports `back`/`<` at any step (keeping prior values on blank Enter), `cancel` to discard, and resets dose/strength when switching categories. |
+| `searchMedicine()` | Case-insensitive partial search by ID or name keyword (supports `back`/`cancel`). |
+| `updateMedicine()` | 3-step flow (Step 1: ID, Step 2: Field `1`–`5`, Step 3: Value) to update time, expiry, or stock; supports `back`/`cancel` at every step and rolls back on save failure. |
+| `deleteMedicine()` | 2-step flow (Step 1: ID, Step 2: `Y`/`N` confirmation); supports `back`/`cancel` and rolls back on save failure. |
 
-`addMedicine()` save fail হলে newly inserted map entry rollback করে। `updateMedicine()` old time/expiry/stock ধরে রেখে save fail হলে rollback করে। `deleteMedicine()` save fail হলে deleted entry আবার map-এ ফেরত দেয়।
+`addMedicine()` removes the new entry from `medicineMap` if saving fails. `updateMedicine()` captures the previous time, expiry, and stock and restores them on save failure. `deleteMedicine()` restores the deleted entry if saving fails.
 
 ---
 
-### Reminder and intake methods
+### Reminder and Intake Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `checkReminders()` | দেওয়া HH:mm time-এর matching medicineগুলো এবং তাদের alert দেখায়। |
-| `markMedicineAsTaken()` | Medicine expired হলে intake বাধা দেয়; stock আছে হলে stock কমায়, file save ও history log করে। |
-| `viewIntakeHistoryAndAlerts()` | Low stock, expired এবং expiring-soon medicines; পরে history দেখায়। |
+| `checkReminders()` | Displays matching medicines and alerts for a given `HH:mm` time (supports `back`/`cancel`). |
+| `markMedicineAsTaken()` | Supports `back`/`cancel` on ID lookup; blocks expired medicines with a soft reminder, shows `OUT_OF_STOCK_MESSAGE` if stock is `0`, decrements stock, saves, logs intake history, and shows the doctor/prescription alert if stock reaches `0` (plus 1-day/today expiry alerts). |
+| `viewIntakeHistoryAndAlerts()` | Lists low-stock, expired, and expiring-soon medicines with sub-lines for out-of-stock doctor/prescription messages, expired soft reminders, expiring-today alerts, and 1-day expiry alerts, followed by intake history. |
 
 ---
 
-### Course topics demonstration
+### Course Topics Demonstration
 
-`runCourseTopicsDemo()` StringBuilder এবং exception handling দেখায়।
+`runCourseTopicsDemo()` demonstrates `StringBuilder` operations and exception handling.
 
-StringBuilder operations:
+`StringBuilder` operations demonstrated:
 
-- `append("-OK")`: শেষে text যোগ।
-- `insert(4, "BUBT-")`: নির্দিষ্ট index-এ text ঢোকায়।
-- `replace(9, 13, "CSE342")`: নির্দিষ্ট range text বদলায়।
-- `charAt(0)`: প্রথম character পড়ে।
-- `substring(0, 8)`: প্রথম 8 character-এর string দেয়।
-- `deleteCharAt(...)`: একটি character মুছে।
-- `delete(0, 4)`: range-এর text মুছে।
-- `reverse()`: text reverse করে।
-- `setCharAt(...)` implementation-wise StringBuilder method হলেও data-file methods-এ character replace করতে ব্যবহৃত হয়েছে।
+- `append("-OK")`: Appends text to the end.
+- `insert(4, "BUBT-")`: Inserts text at a specific index.
+- `replace(9, 13, "CSE342")`: Replaces text in a range.
+- `charAt(0)`: Reads the character at index `0`.
+- `substring(0, 8)`: Extracts the first 8 characters.
+- `deleteCharAt(...)`: Deletes a single character.
+- `delete(0, 4)`: Deletes a range of characters.
+- `reverse()`: Reverses the character sequence.
+- `setCharAt(...)` is also used in `FileManager.sanitizeDelimiter()` to replace delimiter characters.
 
-Exception demo:
+Exception handling demo:
 
-- `try` block-এ negative stock throw করা হয়।
-- `catch (IllegalArgumentException e)` exception capture করে message দেখায়।
-- `finally` block সবসময় শেষে execute হয়।
+- Explicitly throws `IllegalArgumentException` inside a `try` block for negative stock.
+- Captures and prints the message in `catch (IllegalArgumentException e)`.
+- Executes cleanup messaging in the `finally` block.
 
 ---
 
-### Input validation helper methods
+### Input Validation Helper Methods
 
-| Method | কাজ |
+| Method | Purpose |
 |---|---|
-| `readLine()` | Scanner next line পড়ে; EOF হলে EndOfInputException throw করে। |
-| `readCategory()` | Tablet/Syrup category 1/2 হিসাবে loop দিয়ে নেয়। |
-| `readInt(String prompt)` | Integer parse করে; invalid হলে আবার input নেয়। |
-| `readNonNegativeInt(String prompt)` | 0 বা তার বেশি integer নেয়। |
-| `readPositiveInt(String prompt)` | Strictly positive integer নেয়। |
-| `readPositiveDouble(String prompt)` | Finite এবং positive decimal value নেয়। |
-| `readValidTime(String prompt)` | Strict `HH:mm` format নেয় এবং normalize করে। |
-| `readValidDate(String prompt)` | `YYYY-MM-DD` `LocalDate` নেয়। |
+| `readLine()` | Reads the next line from `scanner`; throws `EndOfInputException` on EOF. |
+| `readNavigableLine()` | Calls `readLine()`; throws `BackStepException` on `back`/`<` and `CancelOperationException` on `cancel`. |
+| `readMenuInt(String prompt)` | Reads the Main Menu integer choice without triggering navigation exceptions on `back`/`cancel`. |
+| `readCategory(Integer currentValue)` | Loops until `1` (Tablet) or `2` (Syrup); keeps `currentValue` on blank Enter. |
+| `readInt(String prompt)` | Parses an integer via `readNavigableLine()`, re-prompting on invalid input. |
+| `readNonNegativeInt(String prompt, Integer currentValue)` | Reads an integer `>= 0`; keeps `currentValue` on blank Enter. |
+| `readPositiveInt(String prompt)` | Reads a strictly positive integer (`> 0`). |
+| `readPositiveDouble(String prompt, Double currentValue)` | Reads a finite positive decimal (`> 0`); keeps `currentValue` on blank Enter. |
+| `readValidTime(String prompt, String currentValue)` | Parses and normalizes strict `HH:mm` time; keeps `currentValue` on blank Enter. |
+| `readValidDate(String prompt, LocalDate currentValue)` | Parses a `YYYY-MM-DD` `LocalDate`; keeps `currentValue` on blank Enter. |
 
-Loop ব্যবহার করা হয়েছে যাতে ভুল input দিলে application crash না করে এবং ব্যবহারকারী আবার সঠিক value দিতে পারে।
+Validation loops prevent invalid user input from crashing the application and allow immediate retries.
 
 ---
 
 ## 9. data/medicines.txt
 
-প্রতি line একটি medicine record নির্দেশ করে।
+Each line represents one medicine record.
 
 | Position | Field |
 |---:|---|
-| 1 | Category: TABLET/SYRUP |
+| 1 | Category: `TABLET` or `SYRUP` |
 | 2 | Medicine ID |
 | 3 | Medicine name |
 | 4 | Reminder time |
 | 5 | Expiry date |
 | 6 | Stock quantity |
-| 7 | Strength mg বা dose ml |
+| 7 | Strength (`mg`) or dose (`ml`) |
 
-উদাহরণ:
+Example:
 
 ```text
 TABLET|MED104|Napa|22:00|2026-12-10|5|250.0
@@ -469,7 +478,7 @@ TABLET|MED104|Napa|22:00|2026-12-10|5|250.0
 
 ## 10. data/intake_history.txt
 
-Medicine taken confirm করলে এখানে append mode-এ log লেখা হয়।
+Each confirmed intake appends a log entry to this file.
 
 Log format:
 
@@ -479,21 +488,31 @@ Log format:
 
 ---
 
-## 11. Java concepts এই project-এ
+## 11. Java Concepts Used in This Project
 
-| Concept | যেখানে |
+| Concept | Where Used |
 |---|---|
 | Abstract class | `Medicine` |
 | Inheritance | `TabletMedicine extends Medicine`, `SyrupMedicine extends Medicine` |
 | Interface | `ReminderActions` |
-| Polymorphism/override | `getReminderAlert()`, `toFileString()` |
-| Constructor overloading | Medicine, Tablet ও Syrup constructors |
-| Method overloading | `updateStock(int)` এবং `updateStock(int, boolean)` |
-| Encapsulation | private fields এবং public getters/setters |
-| Validation | setters ও input helper methods |
+| Polymorphism / overriding | `getReminderAlert()`, `toFileString()` |
+| Constructor overloading | `Medicine`, `TabletMedicine`, and `SyrupMedicine` constructors |
+| Method overloading | `updateStock(int)` and `updateStock(int, boolean)` |
+| Encapsulation | `private` fields with `public` getters and validated setters |
+| Validation | Setters and input helper methods |
 | Collections | `Map`, `LinkedHashMap`, `List`, `ArrayList` |
-| File handling | `FileManager`, UTF-8 reader/writer |
-| Exception handling | try/catch/finally ও try-with-resources |
+| File handling | `FileManager` with UTF-8 buffered readers/writers |
+| Exception handling | `try`/`catch`/`finally`, `try-with-resources`, and user-defined unchecked inner exceptions (`EndOfInputException`, `BackStepException`, `CancelOperationException`) |
 | Date/time | `LocalDate`, `LocalTime`, `LocalDateTime` |
-| StringBuilder | Alerts, table rows, file strings ও demo |
-| Menu-driven logic | `main()` এবং `switch` |
+| `StringBuilder` | Alerts, table rows, file strings, and course demo |
+| Menu-driven logic | `main()` loop and `switch` dispatch |
+
+---
+
+## 12. Recent Enhancements
+
+1. **1-Day Before Expiry Reminder Alert**: When a medicine expires tomorrow (`ONE_DAY_EXPIRY_ALERT_DAYS = 1`), alerts are automatically surfaced in `displayAutomaticReminders()`, `getReminderAlert()`, `getExpiryStatus()` (`[EXPIRES IN 1 DAY]`), `viewIntakeHistoryAndAlerts()`, and `markMedicineAsTaken()`. Medicines expiring today display `[EXPIRES TODAY]` / `[Expiring Today Alert]`.
+2. **Out-of-Stock Doctor / Prescription Message**: When stock is `0` (`isOutOfStock()`), the system automatically displays `"Out of stock! Please contact your doctor as per your prescription."` in the automatic banner, reminder checks, intake alerts view, and `markMedicineAsTaken()` (including immediately when taking the last unit).
+3. **Step-by-Step Back & Cancel Navigation**: Multi-step workflows (`addMedicine()`, `updateMedicine()`, `deleteMedicine()`, `searchMedicine()`, `checkReminders()`, and `markMedicineAsTaken()`) support typing `back` or `<` to return to the previous step (retaining previously entered values on blank Enter) and `cancel` to return to the Main Menu.
+4. **Automatic Soft Reminder for Expired Medicines**: Expired medicines (`isExpired()`) trigger a `[Soft Reminder - Expired]` automatically on startup and every menu cycle via `displayAutomaticReminders()` showing how many days ago the expiry passed, advising safe disposal, and blocking intake in `markMedicineAsTaken()`.
+5. **UI & Code Cleanup**: Removed all unnecessary comments across `.java` files and removed `===` decorative borders from console output.
