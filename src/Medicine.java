@@ -7,6 +7,8 @@ import java.time.temporal.ChronoUnit;
 public abstract class Medicine implements ReminderActions {
     public static final int LOW_STOCK_THRESHOLD = 5;
     public static final int EXPIRING_SOON_DAYS = 7;
+    public static final int ONE_DAY_EXPIRY_ALERT_DAYS = 1;
+    public static final String OUT_OF_STOCK_MESSAGE = "Out of stock! Please contact your doctor as per your prescription.";
     public static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private String medicineId;
@@ -145,9 +147,21 @@ public abstract class Medicine implements ReminderActions {
         return getDaysUntilExpiry() < 0;
     }
 
+    public boolean isExpiringToday() {
+        return getDaysUntilExpiry() == 0;
+    }
+
+    public boolean isExpiringInOneDay() {
+        return getDaysUntilExpiry() == ONE_DAY_EXPIRY_ALERT_DAYS;
+    }
+
     public boolean isExpiringSoon() {
         long days = getDaysUntilExpiry();
         return days >= 0 && days <= EXPIRING_SOON_DAYS;
+    }
+
+    public boolean isOutOfStock() {
+        return this.stockQuantity == 0;
     }
 
     @Override
@@ -168,6 +182,10 @@ public abstract class Medicine implements ReminderActions {
         long daysUntilExpiry = getDaysUntilExpiry();
         if (daysUntilExpiry < 0) {
             return expiryDate + " [EXPIRED]";
+        } else if (daysUntilExpiry == 0) {
+            return expiryDate + " [EXPIRES TODAY]";
+        } else if (daysUntilExpiry == ONE_DAY_EXPIRY_ALERT_DAYS) {
+            return expiryDate + " [EXPIRES IN 1 DAY]";
         } else if (daysUntilExpiry <= EXPIRING_SOON_DAYS) {
             return expiryDate + " [EXPIRING SOON]";
         }
@@ -184,11 +202,15 @@ public abstract class Medicine implements ReminderActions {
           .append(") | Remaining Stock: ").append(stockQuantity);
         if (isExpired()) {
             sb.append(" [EXPIRED - DO NOT TAKE]");
+        } else if (isExpiringToday()) {
+            sb.append(" [ALERT: EXPIRES TODAY!]");
+        } else if (isExpiringInOneDay()) {
+            sb.append(" [ALERT: EXPIRES IN 1 DAY!]");
         } else if (isExpiringSoon()) {
             sb.append(" [EXPIRING SOON]");
         }
-        if (stockQuantity == 0) {
-            sb.append(" [OUT OF STOCK]");
+        if (isOutOfStock()) {
+            sb.append(" [").append(OUT_OF_STOCK_MESSAGE).append("]");
         } else if (isLowStock()) {
             sb.append(" [LOW STOCK WARNING]");
         }
@@ -198,7 +220,7 @@ public abstract class Medicine implements ReminderActions {
     public String toTableRow() {
         StringBuilder row = new StringBuilder();
         String stockDisplay = stockQuantity + (isLowStock() ? " (LOW!)" : "");
-        row.append(String.format("%-8s | %-18s | %-7s | %-10s | %-6s | %-26s | %-12s",
+        row.append(String.format("%-8s | %-18s | %-7s | %-10s | %-6s | %-29s | %-12s",
                 medicineId,
                 name.length() > 18 ? name.substring(0, 15) + "..." : name,
                 getMedicineType(),
