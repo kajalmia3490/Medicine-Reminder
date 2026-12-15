@@ -4,13 +4,13 @@ public class TabletMedicine extends Medicine {
     private double strengthMg;
 
     public TabletMedicine(String medicineId, String name, String reminderTime,
-                          LocalDate expiryDate, int stockQuantity, double strengthMg) {
+            LocalDate expiryDate, int stockQuantity, double strengthMg) {
         super(medicineId, name, reminderTime, expiryDate, stockQuantity);
         setStrengthMg(strengthMg);
     }
 
     public TabletMedicine(String medicineId, String name, String reminderTime,
-                          LocalDate expiryDate, double strengthMg) {
+            LocalDate expiryDate, double strengthMg) {
         super(medicineId, name, reminderTime, expiryDate);
         setStrengthMg(strengthMg);
     }
@@ -47,12 +47,12 @@ public class TabletMedicine extends Medicine {
     public String toFileString() {
         StringBuilder sb = new StringBuilder();
         sb.append("TABLET|")
-          .append(getMedicineId()).append("|")
-          .append(getName()).append("|")
-          .append(getReminderTime()).append("|")
-          .append(getExpiryDate()).append("|")
-          .append(getStockQuantity()).append("|")
-          .append(strengthMg);
+                .append(getMedicineId()).append("|")
+                .append(getName()).append("|")
+                .append(getReminderTime()).append("|")
+                .append(getExpiryDate()).append("|")
+                .append(getStockQuantity()).append("|")
+                .append(strengthMg);
         return sb.toString();
     }
 }

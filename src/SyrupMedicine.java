@@ -4,13 +4,13 @@ public class SyrupMedicine extends Medicine {
     private double doseMl;
 
     public SyrupMedicine(String medicineId, String name, String reminderTime,
-                         LocalDate expiryDate, int stockQuantity, double doseMl) {
+            LocalDate expiryDate, int stockQuantity, double doseMl) {
         super(medicineId, name, reminderTime, expiryDate, stockQuantity);
         setDoseMl(doseMl);
     }
 
     public SyrupMedicine(String medicineId, String name, String reminderTime,
-                         LocalDate expiryDate, double doseMl) {
+            LocalDate expiryDate, double doseMl) {
         super(medicineId, name, reminderTime, expiryDate);
         setDoseMl(doseMl);
     }
@@ -47,12 +47,12 @@ public class SyrupMedicine extends Medicine {
     public String toFileString() {
         StringBuilder sb = new StringBuilder();
         sb.append("SYRUP|")
-          .append(getMedicineId()).append("|")
-          .append(getName()).append("|")
-          .append(getReminderTime()).append("|")
-          .append(getExpiryDate()).append("|")
-          .append(getStockQuantity()).append("|")
-          .append(doseMl);
+                .append(getMedicineId()).append("|")
+                .append(getName()).append("|")
+                .append(getReminderTime()).append("|")
+                .append(getExpiryDate()).append("|")
+                .append(getStockQuantity()).append("|")
+                .append(doseMl);
         return sb.toString();
     }
 }
